@@ -5,13 +5,20 @@
  * It also supports multi-touch and dragging.
  */
 
+import { createSliderControl } from './utils/controls.js';
+import { EventManager } from './utils/events.js';
+import { hslToRgb } from './utils/color.js';
+import { distance } from './utils/math.js';
+
 export class Plasma {
     /**
      * @param {HTMLCanvasElement} canvas The canvas element.
      * @param {CanvasRenderingContext2D} ctx The 2D rendering context of the canvas.
      * @param {HTMLElement} controls The container for the controls.
+     * @param {Object} [options] Optional configuration
+     * @param {string} [options.labelPrefix] Prefix for control labels (useful for Kaleidoscope)
      */
-    constructor(canvas, ctx, controls) {
+    constructor(canvas, ctx, controls, options = {}) {
         this.canvas = canvas;
         this.ctx = ctx;
         this.controls = controls;
@@ -20,30 +27,36 @@ export class Plasma {
         this.mouseY = 0;
         this.touches = [];
 
+        // Solution to Issue #2 - Configurable label prefix for Kaleidoscope
+        const labelPrefix = options.labelPrefix || '';
+
         // Create an off-screen canvas to render the plasma effect to.
         // This is done for performance reasons, as it is much faster to render to a smaller canvas and then scale it up.
         this.offscreenCanvas = document.createElement('canvas');
         this.offscreenCtx = this.offscreenCanvas.getContext('2d');
 
-        // Bind the event handlers to the class instance.
-        this.onMouseMove = this.onMouseMove.bind(this);
-        this.onTouchStart = this.onTouchStart.bind(this);
-        this.onTouchMove = this.onTouchMove.bind(this);
-        this.onTouchEnd = this.onTouchEnd.bind(this);
+        // Initialize EventManager for automatic cleanup (Issue #3, #8)
+        this.events = new EventManager(this.canvas);
 
-        // Add the controls for the plasma effect.
-        this.addControl('speed', 'Speed', 0.1, 5, 1, 0.1);
-        this.addControl('intensity', 'Intensity', 1, 10, 5, 0.5);
-        this.addControl('resolution', 'Resolution', 16, 256, 128, 16);
+        // Add controls using utility (Issue #1 - automatically sets properties)
+        createSliderControl(this.controls, this, 'speed', `${labelPrefix}Speed`, 0.1, 5, 1, 0.1);
+        createSliderControl(this.controls, this, 'intensity', `${labelPrefix}Intensity`, 1, 10, 5, 0.5);
 
-        // Resize the canvas to the full size of the window.
+        // Resolution control with onChange callback for resize
+        createSliderControl(this.controls, this, 'resolution', `${labelPrefix}Resolution`, 16, 256, 128, 16, {
+            onChange: () => {
+                this.resize(this.canvas.width, this.canvas.height);
+            }
+        });
+
+        // Resize the canvas
         this.resize(this.canvas.width, this.canvas.height);
 
-        // Add the event listeners.
-        this.canvas.addEventListener('mousemove', this.onMouseMove);
-        this.canvas.addEventListener('touchstart', this.onTouchStart);
-        this.canvas.addEventListener('touchmove', this.onTouchMove);
-        this.canvas.addEventListener('touchend', this.onTouchEnd);
+        // Add event listeners with automatic binding (Issue #3)
+        this.events.on('mousemove', this.onMouseMove, this);
+        this.events.on('touchstart', this.onTouchStart, this);
+        this.events.on('touchmove', this.onTouchMove, this);
+        this.events.on('touchend', this.onTouchEnd, this);
     }
 
     /**
@@ -90,59 +103,6 @@ export class Plasma {
     }
 
     /**
-     * Adds a control to the sidebar.
-     * @param {string} id The id of the control.
-     * @param {string} label The label for the control.
-     * @param {number} min The minimum value of the control.
-     * @param {number} max The maximum value of the control.
-     * @param {number} value The initial value of the control.
-     * @param {number} step The step value of the control.
-     */
-    addControl(id, label, min, max, value, step) {
-        const container = document.createElement('div');
-        container.classList.add('slider-container');
-
-        const labelEl = document.createElement('label');
-        labelEl.setAttribute('for', id);
-        labelEl.textContent = `${label}: ${value}`;
-
-        const slider = document.createElement('input');
-        slider.type = 'range';
-        slider.id = id;
-        slider.min = min;
-        slider.max = max;
-        slider.value = value;
-        slider.step = step;
-
-        slider.addEventListener('input', (e) => {
-            this[id] = parseFloat(e.target.value);
-            labelEl.textContent = `${label}: ${this[id]}`;
-            // If the resolution is changed, resize the off-screen canvas.
-            if (id === 'resolution') {
-                this.resize(this.canvas.width, this.canvas.height);
-            }
-        });
-
-        container.appendChild(labelEl);
-        container.appendChild(slider);
-        this.controls.appendChild(container);
-
-        this[id] = value;
-    }
-
-    /**
-     * Calculates the distance between two points.
-     * @param {number} a The x-coordinate of the first point.
-     * @param {number} b The y-coordinate of the first point.
-     * @param {number} c The x-coordinate of the second point.
-     * @param {number} d The y-coordinate of the second point.
-     * @returns {number} The distance between the two points.
-     */
-    dist(a, b, c, d) {
-        return Math.sqrt((a - c) * (a - c) + (b - d) * (b - d));
-    }
-
-    /**
      * Updates the effect.
      * This function is called on every frame.
      */
@@ -178,18 +138,21 @@ export class Plasma {
                 // Calculate the plasma value for the current pixel.
                 // This is done by taking the sine of the distance between the pixel and several points.
                 // The points are moved over time to create the animation.
-                const value = Math.sin(this.dist(x + this.time, y, this.mouseX, this.mouseY) / 8.0)
-                    + Math.sin(this.dist(x, y, 64.0, 64.0) / 8.0)
-                    + Math.sin(this.dist(x, y + this.time / 7, 192.0, 64.0) / 7.0)
-                    + Math.sin(this.dist(x, y, 192.0, 100.0) / 8.0)
-                    + Math.sin(this.dist(x, y + this.time / 2, 128.0, 192.0) / 8.0)
-                    + Math.sin(this.dist(x + this.time / 3, y, 64.0, 192.0) / 7.0);
+                // Using imported distance() function from utils/math.js
+                const value = Math.sin(distance(x + this.time, y, this.mouseX, this.mouseY) / 8.0)
+                    + Math.sin(distance(x, y, 64.0, 64.0) / 8.0)
+                    + Math.sin(distance(x, y + this.time / 7, 192.0, 64.0) / 7.0)
+                    + Math.sin(distance(x, y, 192.0, 100.0) / 8.0)
+                    + Math.sin(distance(x, y + this.time / 2, 128.0, 192.0) / 8.0)
+                    + Math.sin(distance(x + this.time / 3, y, 64.0, 192.0) / 7.0);
 
                 const color = (4 + value) * 32;
 
                 const index = (x + y * this.offscreenCanvas.width) * 4;
                 const hue = (this.time * 10 + color) % 360;
-                const rgb = this.hslToRgb(hue / 360, 1, 0.5);
+
+                // Using imported hslToRgb() function from utils/color.js
+                const rgb = hslToRgb(hue / 360, 1, 0.5);
 
                 data[index] = rgb[0] * this.intensity;
                 data[index + 1] = rgb[1] * this.intensity;
@@ -210,42 +173,6 @@ export class Plasma {
     }
 
     /**
-     * Converts an HSL color value to RGB. Conversion formula
-     * adapted from http://en.wikipedia.org/wiki/HSL_color_space.
-     * Assumes h, s, and l are contained in the set [0, 1] and
-     * returns r, g, and b in the set [0, 255].
-     *
-     * @param   {number}  h       The hue
-     * @param   {number}  s       The saturation
-     * @param   {number}  l       The lightness
-     * @return  {Array}           The RGB representation
-     */
-    hslToRgb(h, s, l) {
-        let r, g, b;
-
-        if (s == 0) {
-            r = g = b = l; // achromatic
-        } else {
-            const hue2rgb = (p, q, t) => {
-                if (t < 0) t += 1;
-                if (t > 1) t -= 1;
-                if (t < 1 / 6) return p + (q - p) * 6 * t;
-                if (t < 1 / 2) return q;
-                if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-                return p;
-            };
-
-            const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-            const p = 2 * l - q;
-            r = hue2rgb(p, q, h + 1 / 3);
-            g = hue2rgb(p, q, h);
-            b = hue2rgb(p, q, h - 1 / 3);
-        }
-
-        return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
-    }
-
-    /**
      * Resizes the canvas.
      * @param {number} width The new width of the canvas.
      * @param {number} height The new height of the canvas.
@@ -260,12 +187,22 @@ export class Plasma {
     /**
      * Destroys the effect.
      * This function is called when the effect is switched.
+     * Removes all event listeners and clears references (Issue #8)
      */
     destroy() {
-        // Remove the event listeners to prevent memory leaks.
-        this.canvas.removeEventListener('mousemove', this.onMouseMove);
-        this.canvas.removeEventListener('touchstart', this.onTouchStart);
-        this.canvas.removeEventListener('touchmove', this.onTouchMove);
-        this.canvas.removeEventListener('touchend', this.onTouchEnd);
+        // EventManager automatically removes all listeners
+        this.events.removeAll();
+
+        // Clear references to prevent memory leaks (Issue #8)
+        this.events = null;
+        this.offscreenCanvas = null;
+        this.offscreenCtx = null;
     }
 }
+
+// REMOVED METHODS (now in utilities):
+// - addControl() - replaced by createSliderControl() from utils/controls.js
+// - dist() - replaced by distance() from utils/math.js
+// - hslToRgb() - replaced by hslToRgb() from utils/color.js
+// - Manual event listener management - replaced by EventManager from utils/events.js
+// - Manual .bind(this) calls - EventManager handles context binding automatically
