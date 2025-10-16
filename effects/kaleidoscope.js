@@ -6,6 +6,9 @@
  */
 
 import { Plasma } from './plasma.js';
+import { createSliderControl } from './utils/controls.js';
+import { EventManager } from './utils/events.js';
+import { averageTouchPosition } from './utils/math.js';
 
 export class Kaleidoscope {
     /**
@@ -20,22 +23,21 @@ export class Kaleidoscope {
         this.angle = 0;
         this.touches = [];
 
-        // Create a new instance of the Plasma effect.
-        this.plasma = new Plasma(canvas, ctx, controls);
+        // Create a new instance of the Plasma effect with labelPrefix (Issue #2)
+        // This prefixes Plasma controls with "Plasma " to distinguish from Kaleidoscope controls
+        this.plasma = new Plasma(canvas, ctx, controls, { labelPrefix: 'Plasma ' });
 
-        // Add the controls for the kaleidoscope effect.
-        this.addControl('slices', 'Slices', 2, 20, 6, 1);
-        this.addControl('speed', 'Speed', 0.001, 0.1, 0.01, 0.001);
+        // Initialize EventManager for automatic cleanup (Issue #3, #8)
+        this.events = new EventManager(this.canvas);
 
-        // Bind the event handlers to the class instance.
-        this.onTouchStart = this.onTouchStart.bind(this);
-        this.onTouchMove = this.onTouchMove.bind(this);
-        this.onTouchEnd = this.onTouchEnd.bind(this);
+        // Add controls using utility (Issue #1 - automatically sets properties)
+        createSliderControl(this.controls, this, 'slices', 'Slices', 2, 20, 6, 1);
+        createSliderControl(this.controls, this, 'speed', 'Speed', 0.001, 0.1, 0.01, 0.001);
 
-        // Add the event listeners.
-        this.canvas.addEventListener('touchstart', this.onTouchStart);
-        this.canvas.addEventListener('touchmove', this.onTouchMove);
-        this.canvas.addEventListener('touchend', this.onTouchEnd);
+        // Add event listeners with automatic binding (Issue #3)
+        this.events.on('touchstart', this.onTouchStart, this);
+        this.events.on('touchmove', this.onTouchMove, this);
+        this.events.on('touchend', this.onTouchEnd, this);
     }
 
     /**
@@ -64,14 +66,10 @@ export class Kaleidoscope {
         this.plasma.onTouchMove(e);
         // If there are touches, update the mouse position to the average of the touches.
         if (this.touches.length > 0) {
-            let totalX = 0;
-            let totalY = 0;
-            for (let i = 0; i < this.touches.length; i++) {
-                totalX += this.touches[i].clientX;
-                totalY += this.touches[i].clientY;
-            }
-            this.plasma.mouseX = (totalX / this.touches.length) / this.canvas.width * this.plasma.resolution;
-            this.plasma.mouseY = (totalY / this.touches.length) / this.canvas.height * this.plasma.resolution;
+            // Using imported averageTouchPosition() function from utils/math.js
+            const avgPos = averageTouchPosition(this.touches);
+            this.plasma.mouseX = avgPos.x / this.canvas.width * this.plasma.resolution;
+            this.plasma.mouseY = avgPos.y / this.canvas.height * this.plasma.resolution;
         }
     }
 
@@ -86,43 +84,6 @@ export class Kaleidoscope {
         this.touches = e.touches;
         // Pass the touch event to the plasma effect.
         this.plasma.onTouchEnd(e);
-    }
-
-    /**
-     * Adds a control to the sidebar.
-     * @param {string} id The id of the control.
-     * @param {string} label The label for the control.
-     * @param {number} min The minimum value of the control.
-     * @param {number} max The maximum value of the control.
-     * @param {number} value The initial value of the control.
-     * @param {number} step The step value of the control.
-     */
-    addControl(id, label, min, max, value, step) {
-        const container = document.createElement('div');
-        container.classList.add('slider-container');
-
-        const labelEl = document.createElement('label');
-        labelEl.setAttribute('for', id);
-        labelEl.textContent = `${label}: ${value}`;
-
-        const slider = document.createElement('input');
-        slider.type = 'range';
-        slider.id = id;
-        slider.min = min;
-        slider.max = max;
-        slider.value = value;
-        slider.step = step;
-
-        slider.addEventListener('input', (e) => {
-            this[id] = parseFloat(e.target.value);
-            labelEl.textContent = `${label}: ${this[id]}`;
-        });
-
-        container.appendChild(labelEl);
-        container.appendChild(slider);
-        this.controls.appendChild(container);
-
-        this[id] = value;
     }
 
     /**
@@ -192,13 +153,23 @@ export class Kaleidoscope {
     /**
      * Destroys the effect.
      * This function is called when the effect is switched.
+     * Removes all event listeners and clears references (Issue #8)
      */
     destroy() {
-        // Destroy the plasma effect.
+        // Destroy the plasma effect first
         this.plasma.destroy();
-        // Remove the event listeners to prevent memory leaks.
-        this.canvas.removeEventListener('touchstart', this.onTouchStart);
-        this.canvas.removeEventListener('touchmove', this.onTouchMove);
-        this.canvas.removeEventListener('touchend', this.onTouchEnd);
+
+        // EventManager automatically removes all listeners
+        this.events.removeAll();
+
+        // Clear references to prevent memory leaks (Issue #8)
+        this.events = null;
+        this.plasma = null;
     }
 }
+
+// REMOVED METHODS (now in utilities):
+// - addControl() - replaced by createSliderControl() from utils/controls.js
+// - Manual .bind(this) calls - EventManager handles context binding automatically
+// - Touch averaging logic - replaced by averageTouchPosition() from utils/math.js
+// - Manual event listener management - replaced by EventManager from utils/events.js
