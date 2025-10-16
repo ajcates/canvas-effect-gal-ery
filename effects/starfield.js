@@ -5,6 +5,10 @@
  * It also supports multi-touch and dragging.
  */
 
+import { createSliderControl } from './utils/controls.js';
+import { EventManager } from './utils/events.js';
+import { averageTouchPosition } from './utils/math.js';
+
 export class Starfield {
     /**
      * @param {HTMLCanvasElement} canvas The canvas element.
@@ -22,25 +26,22 @@ export class Starfield {
         this.mouseY = 0;
         this.touches = [];
 
-        // Bind the event handlers to the class instance.
-        this.onMouseMove = this.onMouseMove.bind(this);
-        this.onTouchStart = this.onTouchStart.bind(this);
-        this.onTouchMove = this.onTouchMove.bind(this);
-        this.onTouchEnd = this.onTouchEnd.bind(this);
+        // Initialize EventManager for automatic cleanup (Issue #3, #8)
+        this.events = new EventManager(this.canvas);
 
-        // Add the controls for the starfield effect.
-        this.addControl('speed', 'Speed', 0.1, 5, 1, 0.1);
-        this.addControl('starSize', 'Star Size', 0.5, 5, 1.5, 0.1);
-        this.addControl('warp', 'Warp', 0, 1, 0, 0.1);
+        // Add controls using utility (Issue #1 - automatically sets properties)
+        createSliderControl(this.controls, this, 'speed', 'Speed', 0.1, 5, 1, 0.1);
+        createSliderControl(this.controls, this, 'starSize', 'Star Size', 0.5, 5, 1.5, 0.1);
+        createSliderControl(this.controls, this, 'warp', 'Warp', 0, 1, 0, 0.1);
 
         // Initialize the stars.
         this.initStars();
 
-        // Add the event listeners.
-        this.canvas.addEventListener('mousemove', this.onMouseMove);
-        this.canvas.addEventListener('touchstart', this.onTouchStart);
-        this.canvas.addEventListener('touchmove', this.onTouchMove);
-        this.canvas.addEventListener('touchend', this.onTouchEnd);
+        // Add event listeners with automatic binding (Issue #3)
+        this.events.on('mousemove', this.onMouseMove, this);
+        this.events.on('touchstart', this.onTouchStart, this);
+        this.events.on('touchmove', this.onTouchMove, this);
+        this.events.on('touchend', this.onTouchEnd, this);
     }
 
     /**
@@ -87,43 +88,6 @@ export class Starfield {
     }
 
     /**
-     * Adds a control to the sidebar.
-     * @param {string} id The id of the control.
-     * @param {string} label The label for the control.
-     * @param {number} min The minimum value of the control.
-     * @param {number} max The maximum value of the control.
-     * @param {number} value The initial value of the control.
-     * @param {number} step The step value of the control.
-     */
-    addControl(id, label, min, max, value, step) {
-        const container = document.createElement('div');
-        container.classList.add('slider-container');
-
-        const labelEl = document.createElement('label');
-        labelEl.setAttribute('for', id);
-        labelEl.textContent = `${label}: ${value}`;
-
-        const slider = document.createElement('input');
-        slider.type = 'range';
-        slider.id = id;
-        slider.min = min;
-        slider.max = max;
-        slider.value = value;
-        slider.step = step;
-
-        slider.addEventListener('input', (e) => {
-            this[id] = parseFloat(e.target.value);
-            labelEl.textContent = `${label}: ${this[id]}`;
-        });
-
-        container.appendChild(labelEl);
-        container.appendChild(slider);
-        this.controls.appendChild(container);
-
-        this[id] = value;
-    }
-
-    /**
      * Initializes the stars.
      * This function is called when the effect is first created and when the canvas is resized.
      */
@@ -145,14 +109,10 @@ export class Starfield {
     update() {
         // If there are touches, update the mouse position to the average of the touches.
         if (this.touches.length > 0) {
-            let totalX = 0;
-            let totalY = 0;
-            for (let i = 0; i < this.touches.length; i++) {
-                totalX += this.touches[i].clientX;
-                totalY += this.touches[i].clientY;
-            }
-            this.mouseX = ((totalX / this.touches.length) - this.canvas.width / 2) / (this.canvas.width / 2);
-            this.mouseY = ((totalY / this.touches.length) - this.canvas.height / 2) / (this.canvas.height / 2);
+            // Using imported averageTouchPosition() function from utils/math.js
+            const avgPos = averageTouchPosition(this.touches);
+            this.mouseX = (avgPos.x - this.canvas.width / 2) / (this.canvas.width / 2);
+            this.mouseY = (avgPos.y - this.canvas.height / 2) / (this.canvas.height / 2);
         }
 
         // Update the position of each star.
@@ -231,13 +191,20 @@ export class Starfield {
     /**
      * Destroys the effect.
      * This function is called when the effect is switched.
+     * Removes all event listeners and clears references (Issue #8)
      */
     destroy() {
-        // Remove the event listeners to prevent memory leaks.
+        // EventManager automatically removes all listeners
+        this.events.removeAll();
+
+        // Clear references to prevent memory leaks (Issue #8)
+        this.events = null;
         this.stars = [];
-        this.canvas.removeEventListener('mousemove', this.onMouseMove);
-        this.canvas.removeEventListener('touchstart', this.onTouchStart);
-        this.canvas.removeEventListener('touchmove', this.onTouchMove);
-        this.canvas.removeEventListener('touchend', this.onTouchEnd);
     }
 }
+
+// REMOVED METHODS (now in utilities):
+// - addControl() - replaced by createSliderControl() from utils/controls.js
+// - Manual .bind(this) calls - EventManager handles context binding automatically
+// - Touch averaging logic - replaced by averageTouchPosition() from utils/math.js
+// - Manual event listener management - replaced by EventManager from utils/events.js
