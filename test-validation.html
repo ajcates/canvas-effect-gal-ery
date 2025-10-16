@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automated Validation Test</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #0f0;
+        }
+        .pass { color: #0f0; }
+        .fail { color: #f00; }
+        .test-section { margin: 20px 0; padding: 10px; border: 1px solid #333; }
+        pre { background: #000; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Refactoring Validation Tests</h1>
+    <div id="results"></div>
+
+    <script type="module">
+        const results = document.getElementById('results');
+        let passCount = 0;
+        let failCount = 0;
+
+        function log(message, status = 'info') {
+            const div = document.createElement('div');
+            div.className = status;
+            div.textContent = message;
+            results.appendChild(div);
+        }
+
+        function test(name, fn) {
+            const section = document.createElement('div');
+            section.className = 'test-section';
+            const title = document.createElement('h3');
+            title.textContent = name;
+            section.appendChild(title);
+            results.appendChild(section);
+
+            try {
+                fn();
+                const pass = document.createElement('div');
+                pass.className = 'pass';
+                pass.textContent = '✓ PASS';
+                section.appendChild(pass);
+                passCount++;
+            } catch (error) {
+                const fail = document.createElement('div');
+                fail.className = 'fail';
+                fail.textContent = `✗ FAIL: ${error.message}`;
+                section.appendChild(fail);
+                const stack = document.createElement('pre');
+                stack.textContent = error.stack;
+                section.appendChild(stack);
+                failCount++;
+            }
+        }
+
+        async function runTests() {
+            log('=== Starting Automated Validation Tests ===\n');
+
+            // Test 1: Import utilities
+            test('Import utilities', async () => {
+                const { createSliderControl } = await import('./effects/utils/controls.js');
+                const { EventManager } = await import('./effects/utils/events.js');
+                const { hslToRgb } = await import('./effects/utils/color.js');
+                const { distance } = await import('./effects/utils/math.js');
+
+                if (!createSliderControl) throw new Error('createSliderControl not exported');
+                if (!EventManager) throw new Error('EventManager not exported');
+                if (!hslToRgb) throw new Error('hslToRgb not exported');
+                if (!distance) throw new Error('distance not exported');
+            });
+
+            // Test 2: Import effects
+            test('Import effects', async () => {
+                const { Plasma } = await import('./effects/plasma.js');
+                const { Starfield } = await import('./effects/starfield.js');
+                const { Kaleidoscope } = await import('./effects/kaleidoscope.js');
+
+                if (!Plasma) throw new Error('Plasma not exported');
+                if (!Starfield) throw new Error('Starfield not exported');
+                if (!Kaleidoscope) throw new Error('Kaleidoscope not exported');
+            });
+
+            // Test 3: Create canvas for testing
+            const canvas = document.createElement('canvas');
+            canvas.width = 800;
+            canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+            const controls = document.createElement('div');
+
+            // Test 4: Instantiate Plasma
+            test('Instantiate Plasma effect', async () => {
+                const { Plasma } = await import('./effects/plasma.js');
+                const plasma = new Plasma(canvas, ctx, controls);
+
+                if (!plasma.speed) throw new Error('speed property not set');
+                if (!plasma.intensity) throw new Error('intensity property not set');
+                if (!plasma.resolution) throw new Error('resolution property not set');
+                if (!plasma.events) throw new Error('EventManager not initialized');
+
+                plasma.destroy();
+            });
+
+            // Test 5: Instantiate Starfield
+            test('Instantiate Starfield effect', async () => {
+                controls.innerHTML = ''; // Clear previous controls
+                const { Starfield } = await import('./effects/starfield.js');
+                const starfield = new Starfield(canvas, ctx, controls);
+
+                if (!starfield.speed) throw new Error('speed property not set');
+                if (!starfield.starSize) throw new Error('starSize property not set');
+                if (!starfield.warp) throw new Error('warp property not set');
+                if (!starfield.events) throw new Error('EventManager not initialized');
+
+                starfield.destroy();
+            });
+
+            // Test 6: Instantiate Kaleidoscope with labelPrefix
+            test('Instantiate Kaleidoscope effect (labelPrefix test)', async () => {
+                controls.innerHTML = ''; // Clear previous controls
+                const { Kaleidoscope } = await import('./effects/kaleidoscope.js');
+                const kaleidoscope = new Kaleidoscope(canvas, ctx, controls);
+
+                if (!kaleidoscope.slices) throw new Error('slices property not set');
+                if (!kaleidoscope.speed) throw new Error('speed property not set');
+                if (!kaleidoscope.plasma) throw new Error('Plasma not initialized');
+                if (!kaleidoscope.events) throw new Error('EventManager not initialized');
+
+                // Check if Plasma controls have "Plasma " prefix
+                const labels = Array.from(controls.querySelectorAll('label'));
+                const plasmaSpeedLabel = labels.find(l => l.textContent.includes('Plasma Speed'));
+                if (!plasmaSpeedLabel) throw new Error('Plasma Speed label not found (labelPrefix not working)');
+
+                kaleidoscope.destroy();
+            });
+
+            // Test 7: EventManager cleanup
+            test('EventManager cleanup', async () => {
+                controls.innerHTML = '';
+                const { EventManager } = await import('./effects/utils/events.js');
+                const testDiv = document.createElement('div');
+                const events = new EventManager(testDiv);
+
+                let callCount = 0;
+                const handler = () => callCount++;
+
+                events.on('click', handler, this);
+                testDiv.click();
+                if (callCount !== 1) throw new Error('Event handler not called');
+
+                events.removeAll();
+                testDiv.click();
+                if (callCount !== 1) throw new Error('Event handler not removed');
+            });
+
+            // Test 8: Color utility
+            test('Color utility (hslToRgb)', async () => {
+                const { hslToRgb } = await import('./effects/utils/color.js');
+
+                const red = hslToRgb(0, 1, 0.5);
+                if (red[0] !== 255 || red[1] !== 0 || red[2] !== 0) {
+                    throw new Error(`Expected [255, 0, 0], got [${red.join(', ')}]`);
+                }
+
+                // Test edge case handling
+                const black = hslToRgb('invalid', 'invalid', 'invalid');
+                if (black[0] !== 0 || black[1] !== 0 || black[2] !== 0) {
+                    throw new Error('Edge case handling failed');
+                }
+            });
+
+            // Test 9: Math utility
+            test('Math utility (distance)', async () => {
+                const { distance } = await import('./effects/utils/math.js');
+
+                const dist = distance(0, 0, 3, 4);
+                if (dist !== 5) throw new Error(`Expected 5, got ${dist}`);
+            });
+
+            // Test 10: Math utility (averageTouchPosition)
+            test('Math utility (averageTouchPosition)', async () => {
+                const { averageTouchPosition } = await import('./effects/utils/math.js');
+
+                const touches = [
+                    { clientX: 0, clientY: 0 },
+                    { clientX: 10, clientY: 10 }
+                ];
+                const avg = averageTouchPosition(touches);
+                if (avg.x !== 5 || avg.y !== 5) {
+                    throw new Error(`Expected {x: 5, y: 5}, got {x: ${avg.x}, y: ${avg.y}}`);
+                }
+            });
+
+            // Summary
+            const summary = document.createElement('div');
+            summary.className = 'test-section';
+            summary.innerHTML = `
+                <h2>Test Summary</h2>
+                <div class="pass">✓ Passed: ${passCount}</div>
+                <div class="fail">✗ Failed: ${failCount}</div>
+                <h3>${failCount === 0 ? '🎉 ALL TESTS PASSED!' : '❌ SOME TESTS FAILED'}</h3>
+            `;
+            results.appendChild(summary);
+        }
+
+        runTests().catch(error => {
+            log('FATAL ERROR: ' + error.message, 'fail');
+            log(error.stack, 'fail');
+        });
+    </script>
+</body>
+</html>
