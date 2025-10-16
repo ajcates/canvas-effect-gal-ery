@@ -91,6 +91,13 @@ function animate() {
         currentEffect.update();
         currentEffect.draw();
     }
+
+    // TEMPORARY: Performance monitoring for baseline measurement
+    // TODO: Remove this line after establishing baseline
+    if (window.perfMonitor) {
+        window.perfMonitor.measure();
+    }
+
     // Request the next animation frame.
     // This creates a smooth animation.
     requestAnimationFrame(animate);
