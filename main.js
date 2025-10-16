@@ -6,6 +6,9 @@
 import { Plasma } from './effects/plasma.js';
 import { Starfield } from './effects/starfield.js';
 import { Kaleidoscope } from './effects/kaleidoscope.js';
+import { Polyrhythm } from './effects/polyrhythm.js';
+import { Metaballs } from './effects/metaballs.js';
+import { Harmonograph } from './effects/harmonograph.js';
 
 // Get the canvas and its 2D rendering context.
 const canvas = document.getElementById('canvas');
@@ -25,7 +28,10 @@ let currentEffect;
 const effects = {
     Plasma,
     Starfield,
-    Kaleidoscope
+    Kaleidoscope,
+    Polyrhythm,
+    Metaballs,
+    Harmonograph
 };
 
 /**
