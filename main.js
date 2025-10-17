@@ -9,6 +9,7 @@ import { Kaleidoscope } from './effects/kaleidoscope.js';
 import { Polyrhythm } from './effects/polyrhythm.js';
 import { Metaballs } from './effects/metaballs.js';
 import { Harmonograph } from './effects/harmonograph.js';
+import { RecursiveDream } from './effects/RecursiveDream.js';
 
 // Get the canvas and its 2D rendering context.
 const canvas = document.getElementById('canvas');
@@ -31,7 +32,8 @@ const effects = {
     Kaleidoscope,
     Polyrhythm,
     Metaballs,
-    Harmonograph
+    Harmonograph,
+    'Recursive Dream': RecursiveDream
 };
 
 /**

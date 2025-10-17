@@ -197,6 +197,21 @@
                 }
             });
 
+            // Test 11: Instantiate RecursiveDream
+            test('Instantiate RecursiveDream effect', async () => {
+                controls.innerHTML = ''; // Clear previous controls
+                const { RecursiveDream } = await import('./effects/RecursiveDream.js');
+                const recursiveDream = new RecursiveDream(canvas, ctx, controls);
+
+                if (typeof recursiveDream.depth === 'undefined') throw new Error('depth property not set');
+                if (typeof recursiveDream.branches === 'undefined') throw new Error('branches property not set');
+                if (typeof recursiveDream.lineWidth === 'undefined') throw new Error('lineWidth property not set');
+                if (typeof recursiveDream.hueSpeed === 'undefined') throw new Error('hueSpeed property not set');
+                if (!recursiveDream.events) throw new Error('EventManager not initialized');
+
+                recursiveDream.destroy();
+            });
+
             // Summary
             const summary = document.createElement('div');
             summary.className = 'test-section';
