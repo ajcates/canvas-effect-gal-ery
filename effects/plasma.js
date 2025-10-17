@@ -48,6 +48,7 @@ export class Plasma {
                 this.resize(this.canvas.width, this.canvas.height);
             }
         });
+        createSliderControl(this.controls, this, 'swirl', `${labelPrefix}Swirl`, 0, 10, 0, 0.1);
 
         // Resize the canvas
         this.resize(this.canvas.width, this.canvas.height);
@@ -139,12 +140,18 @@ export class Plasma {
                 // This is done by taking the sine of the distance between the pixel and several points.
                 // The points are moved over time to create the animation.
                 // Using imported distance() function from utils/math.js
-                const value = Math.sin(distance(x + this.time, y, this.mouseX, this.mouseY) / 8.0)
-                    + Math.sin(distance(x, y, 64.0, 64.0) / 8.0)
-                    + Math.sin(distance(x, y + this.time / 7, 192.0, 64.0) / 7.0)
-                    + Math.sin(distance(x, y, 192.0, 100.0) / 8.0)
-                    + Math.sin(distance(x, y + this.time / 2, 128.0, 192.0) / 8.0)
-                    + Math.sin(distance(x + this.time / 3, y, 64.0, 192.0) / 7.0);
+                const dx = x - this.offscreenCanvas.width / 2;
+                const dy = y - this.offscreenCanvas.height / 2;
+                const angle = this.swirl * Math.sqrt(dx * dx + dy * dy) / 100;
+                const newX = x * Math.cos(angle) - y * Math.sin(angle);
+                const newY = x * Math.sin(angle) + y * Math.cos(angle);
+
+                const value = Math.sin(distance(newX + this.time, newY, this.mouseX, this.mouseY) / 8.0)
+                    + Math.sin(distance(newX, newY, 64.0, 64.0) / 8.0)
+                    + Math.sin(distance(newX, newY + this.time / 7, 192.0, 64.0) / 7.0)
+                    + Math.sin(distance(newX, newY, 192.0, 100.0) / 8.0)
+                    + Math.sin(distance(newX, newY + this.time / 2, 128.0, 192.0) / 8.0)
+                    + Math.sin(distance(newX + this.time / 3, newY, 64.0, 192.0) / 7.0);
 
                 const color = (4 + value) * 32;
 

@@ -33,6 +33,7 @@ export class Starfield {
         createSliderControl(this.controls, this, 'speed', 'Speed', 0.1, 5, 1, 0.1);
         createSliderControl(this.controls, this, 'starSize', 'Star Size', 0.5, 5, 1.5, 0.1);
         createSliderControl(this.controls, this, 'warp', 'Warp', 0, 1, 0, 0.1);
+        createSliderControl(this.controls, this, 'comet', 'Comet', 0, 1, 0, 0.1);
 
         // Initialize the stars.
         this.initStars();
@@ -140,7 +141,7 @@ export class Starfield {
      */
     draw() {
         // Clear the canvas.
-        this.ctx.fillStyle = 'black';
+        this.ctx.fillStyle = `rgba(0, 0, 0, ${1 - this.comet})`;
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
         this.ctx.save();

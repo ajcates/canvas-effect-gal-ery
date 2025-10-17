@@ -33,6 +33,9 @@ export class Kaleidoscope {
         // Add controls using utility (Issue #1 - automatically sets properties)
         createSliderControl(this.controls, this, 'slices', 'Slices', 2, 20, 6, 1);
         createSliderControl(this.controls, this, 'speed', 'Speed', 0.001, 0.1, 0.01, 0.001);
+        createSliderControl(this.controls, this, 'zoom', 'Zoom', 0.1, 5, 1, 0.1);
+        createSliderControl(this.controls, this, 'sliceRotation', 'Slice Rotation', 0, 360, 0, 1);
+        createSliderControl(this.controls, this, 'individualSliceRotation', 'Individual Slice Rotation', 0, 360, 0, 1);
 
         // Add event listeners with automatic binding (Issue #3)
         this.events.on('touchstart', this.onTouchStart, this);
@@ -113,23 +116,21 @@ export class Kaleidoscope {
         // Translate the origin to the center of the canvas.
         this.ctx.translate(this.canvas.width / 2, this.canvas.height / 2);
 
+        this.ctx.scale(this.zoom, this.zoom);
+
         const sliceAngle = Math.PI * 2 / this.slices;
 
         // Draw each slice of the kaleidoscope.
         for (let i = 0; i < this.slices; i++) {
             this.ctx.save();
-            this.ctx.rotate(i * sliceAngle);
+            this.ctx.rotate(i * sliceAngle + this.sliceRotation * Math.PI / 180);
             this.ctx.beginPath();
             this.ctx.moveTo(0, 0);
             this.ctx.arc(0, 0, this.canvas.width, 0, sliceAngle);
             this.ctx.closePath();
             this.ctx.clip();
 
-            this.ctx.rotate(this.angle);
-            // Flip every other slice to create the kaleidoscope effect.
-            if (i % 2 !== 0) {
-                this.ctx.scale(-1, 1);
-            }
+            this.ctx.rotate(this.angle + i * this.individualSliceRotation * Math.PI / 180);
 
             // Draw the plasma canvas to the slice.
             this.ctx.drawImage(plasmaCanvas, -this.canvas.width / 2, -this.canvas.height / 2, this.canvas.width, this.canvas.height);
